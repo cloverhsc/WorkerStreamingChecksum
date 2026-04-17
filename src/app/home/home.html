@@ -1,0 +1,122 @@
+<div class="container py-4" style="max-width: 760px;">
+  <h1 class="mb-4">SHA-256 Checksum</h1>
+
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        role="tab"
+        [class.active]="activeTab() === 'crypto'"
+        [attr.aria-selected]="activeTab() === 'crypto'"
+        (click)="activeTab.set('crypto')"
+      >
+        crypto.subtle.digest
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        role="tab"
+        [class.active]="activeTab() === 'wasm'"
+        [attr.aria-selected]="activeTab() === 'wasm'"
+        (click)="activeTab.set('wasm')"
+      >
+        hash-wasm (incremental)
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content border border-top-0 rounded-bottom p-3">
+    @switch (activeTab()) {
+      @case ('crypto') {
+        <ng-container
+          *ngTemplateOutlet="panel; context: { $implicit: cryptoState, kind: 'crypto' }"
+        />
+      }
+      @case ('wasm') {
+        <ng-container
+          *ngTemplateOutlet="panel; context: { $implicit: wasmState, kind: 'wasm' }"
+        />
+      }
+    }
+  </div>
+</div>
+
+<ng-template #panel let-state let-kind="kind">
+  <div class="mb-3">
+    <label [attr.for]="'file-' + kind" class="form-label">選擇本機檔案</label>
+    <input
+      [id]="'file-' + kind"
+      type="file"
+      class="form-control"
+      [disabled]="isHashing(kind)"
+      (change)="onFileSelected($event, kind)"
+    />
+    <div class="form-text">
+      使用 <code>{{ state.label }}</code> 進行雜湊運算
+    </div>
+  </div>
+
+  @if (state.fileName(); as name) {
+    <div class="card mb-3">
+      <div class="card-body">
+        <h5 class="card-title text-truncate" [title]="name">{{ name }}</h5>
+        <div class="card-text">
+          <span class="text-muted">Content-Length:</span>
+          <strong>{{ state.fileSize() }}</strong> bytes
+          <span class="text-muted">({{ formatSize(state.fileSize()) }})</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="form-label mb-0">載入進度</label>
+        <small class="text-muted">
+          {{ formatSize(state.loaded()) }} / {{ formatSize(state.fileSize()) }}
+          ({{ state.progress() }}%)
+        </small>
+      </div>
+      <div
+        class="progress"
+        role="progressbar"
+        [attr.aria-valuenow]="state.progress()"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        style="height: 1.5rem;"
+      >
+        <div
+          class="progress-bar"
+          [class.progress-bar-striped]="state.status() === 'hashing'"
+          [class.progress-bar-animated]="state.status() === 'hashing'"
+          [class.bg-success]="state.status() === 'done'"
+          [class.bg-danger]="state.status() === 'error'"
+          [style.width.%]="state.progress()"
+        >
+          {{ state.progress() }}%
+        </div>
+      </div>
+    </div>
+
+    @if (state.checksum(); as sum) {
+      <div class="alert alert-success">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">SHA-256</span>
+          @if (state.elapsedMs() !== null) {
+            <span class="badge text-bg-secondary">{{ formatElapsed(state.elapsedMs()) }}</span>
+          }
+        </div>
+        <code class="user-select-all text-break">{{ sum }}</code>
+      </div>
+    }
+
+    @if (state.error(); as msg) {
+      <div class="alert alert-danger">
+        <div class="fw-bold">發生錯誤</div>
+        <div>{{ msg }}</div>
+      </div>
+    }
+  }
+</ng-template>
